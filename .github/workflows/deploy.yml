@@ -1,0 +1,88 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Deploy target
+        required: false
+        default: backend
+        type: choice
+        options:
+          - backend
+          - web
+          - all
+
+concurrency:
+  group: deploy-lightsail-backend
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Run tests
+        run: ./mvnw -B clean test
+      - name: Shell syntax check
+        run: bash -n deploy/aws/*.sh
+      - name: Deploy script regression tests
+        run: bash deploy/aws/test-deploy.sh
+      - name: Update script regression tests
+        run: bash deploy/aws/test-update.sh
+
+  deploy:
+    needs: verify
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        env:
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
+          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          DEPLOY_TARGET: ${{ inputs.target || 'backend' }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${LIGHTSAIL_HOST}" || -z "${LIGHTSAIL_USER}" || -z "${LIGHTSAIL_SSH_KEY}" ]]; then
+            echo "Missing LIGHTSAIL_HOST, LIGHTSAIL_USER, or LIGHTSAIL_SSH_KEY secret." >&2
+            exit 1
+          fi
+
+          if [[ ! "${DEPLOY_TARGET}" =~ ^(web|backend|all)$ ]]; then
+            echo "Invalid deploy target: ${DEPLOY_TARGET}" >&2
+            exit 1
+          fi
+
+          KEY_FILE="${RUNNER_TEMP}/lightsail_ssh_key"
+          cleanup() {
+            rm -f "${KEY_FILE}"
+          }
+          trap cleanup EXIT
+
+          umask 077
+          printf '%s' "${LIGHTSAIL_SSH_KEY}" > "${KEY_FILE}"
+          if [[ -s "${KEY_FILE}" ]] && [[ "$(tail -c 1 "${KEY_FILE}" | wc -l)" -eq 0 ]]; then
+            printf '\n' >> "${KEY_FILE}"
+          fi
+          chmod 600 "${KEY_FILE}"
+
+          ssh -i "${KEY_FILE}" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=40 \
+            "${LIGHTSAIL_USER}@${LIGHTSAIL_HOST}" \
+            "bash /home/ubuntu/lucas-blog-server/deploy/aws/update.sh --target ${DEPLOY_TARGET}"
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/lightsail_ssh_key"
