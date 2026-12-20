@@ -1,0 +1,8 @@
+blog:
+  cookie-secure: ${BLOG_COOKIE_SECURE:false}
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: ${BLOG_COOKIE_SECURE:false}

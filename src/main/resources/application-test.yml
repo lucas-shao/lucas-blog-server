@@ -1,0 +1,41 @@
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:lucasblog;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1;CASE_INSENSITIVE_IDENTIFIERS=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+    hikari:
+      connection-init-sql: SET TIME ZONE 'Asia/Shanghai'
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        jdbc:
+          time_zone: Asia/Shanghai
+  flyway:
+    enabled: true
+  h2:
+    console:
+      enabled: false
+
+blog:
+  cookie-secure: false
+  cors-allowed-origins: http://localhost:5173,http://127.0.0.1:5173
+  upload-dir: ${java.io.tmpdir}/lucas-blog-test-uploads
+  public-upload-base-url: /uploads
+  admin:
+    username: test-admin
+    password: TestAdminPass123!
+    password-hash:
+
+logging:
+  level:
+    org.hibernate.SQL: WARN

@@ -1,0 +1,90 @@
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    session:
+      timeout: 2h
+      cookie:
+        name: LUCASSESSION
+        http-only: true
+        same-site: lax
+        secure: ${BLOG_COOKIE_SECURE:false}
+        path: /
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+
+spring:
+  application:
+    name: lucas-blog-server
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: always
+  datasource:
+    url: ${BLOG_DB_URL:jdbc:postgresql://localhost:5432/lucas_blog}
+    username: ${BLOG_DB_USERNAME:lucas_blog}
+    password: ${BLOG_DB_PASSWORD:}
+    hikari:
+      connection-init-sql: SET TIME ZONE 'Asia/Shanghai'
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Shanghai
+        timezone:
+          default_storage: NORMALIZE
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  mvc:
+    problemdetails:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+
+blog:
+  timezone: Asia/Shanghai
+  cookie-secure: ${BLOG_COOKIE_SECURE:false}
+  cors-allowed-origins: ${BLOG_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  upload-dir: ${BLOG_UPLOAD_DIR:./uploads}
+  public-upload-base-url: ${BLOG_PUBLIC_UPLOAD_BASE_URL:/uploads}
+  admin:
+    username: ${BLOG_ADMIN_USERNAME:}
+    password-hash: ${BLOG_ADMIN_PASSWORD_HASH:}
+    password: ${BLOG_ADMIN_PASSWORD:}
+  login:
+    max-failures: 5
+    lock-minutes: 15
+
+logging:
+  level:
+    root: INFO
+    com.lucasshao.blog: INFO
+    org.springframework.security: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} [%thread] %-5level %logger{36} requestId=%X{requestId} - %msg%n"

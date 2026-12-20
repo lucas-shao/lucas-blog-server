@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lucas_blog
+      POSTGRES_USER: lucas_blog
+      POSTGRES_PASSWORD: ${BLOG_DB_PASSWORD:-change-me}
+      TZ: Asia/Shanghai
+      PGTZ: Asia/Shanghai
+    command: ["postgres", "-c", "timezone=Asia/Shanghai"]
+    volumes:
+      - lucas_blog_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lucas_blog -d lucas_blog"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: prod
+      BLOG_DB_URL: jdbc:postgresql://postgres:5432/lucas_blog
+      BLOG_DB_USERNAME: lucas_blog
+      BLOG_DB_PASSWORD: ${BLOG_DB_PASSWORD:-change-me}
+      BLOG_ADMIN_USERNAME: ${BLOG_ADMIN_USERNAME:-}
+      BLOG_ADMIN_PASSWORD_HASH: ${BLOG_ADMIN_PASSWORD_HASH:-}
+      BLOG_ADMIN_PASSWORD: ${BLOG_ADMIN_PASSWORD:-}
+      BLOG_COOKIE_SECURE: ${BLOG_COOKIE_SECURE:-false}
+      BLOG_CORS_ALLOWED_ORIGINS: ${BLOG_CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      BLOG_UPLOAD_DIR: /data/uploads
+      BLOG_PUBLIC_UPLOAD_BASE_URL: /uploads
+    volumes:
+      - lucas_blog_uploads:/data/uploads
+    ports:
+      - "8080:8080"
+
+volumes:
+  lucas_blog_pg:
+  lucas_blog_uploads:
