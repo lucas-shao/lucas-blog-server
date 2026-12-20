@@ -20,6 +20,10 @@ log() {
   printf '%s\n' "$*"
 }
 
+err() {
+  printf '%s\n' "$*" >&2
+}
+
 usage() {
   cat <<'EOF'
 Usage: update.sh --target web|backend|all
@@ -73,13 +77,32 @@ strip_env_value() {
   printf '%s' "$value"
 }
 
-load_env() {
-  local line key value
-  if [[ ! -f "$ENV_FILE" ]]; then
-    log "Environment file is missing: ${ENV_FILE}"
+require_readable_env_file() {
+  local owner_hint="${USER:-$(id -un)}"
+
+  if [[ ! -e "$ENV_FILE" ]]; then
+    err "Environment file is missing: ${ENV_FILE}"
+    err "Run ./deploy.sh first to create .env.prod."
     return 1
   fi
+  if [[ ! -f "$ENV_FILE" ]]; then
+    err "Environment file is not a regular file: ${ENV_FILE}"
+    return 1
+  fi
+  if [[ ! -r "$ENV_FILE" ]]; then
+    err "Environment file is not readable: ${ENV_FILE}"
+    err "Fix permissions, for example: sudo chown ${owner_hint}:${owner_hint} ${ENV_FILE} && chmod 600 ${ENV_FILE}"
+    return 1
+  fi
+}
 
+load_env() {
+  local line key value read_rc=0
+
+  require_readable_env_file || return 1
+
+  # Capture unexpected read/open failures without disabling fail-fast for callers.
+  # The loop body only parses KEY=VALUE lines.
   while IFS= read -r line || [[ -n "$line" ]]; do
     line="${line%$'\r'}"
     if [[ "$line" =~ ^[[:space:]]*$ ]]; then
@@ -94,11 +117,28 @@ load_env() {
       printf -v "$key" '%s' "$value"
       export "$key"
     fi
-  done < "$ENV_FILE"
+  done < "$ENV_FILE" || read_rc=$?
+
+  if [[ "$read_rc" -ne 0 ]]; then
+    err "Failed to read environment file: ${ENV_FILE}"
+    err "Fix permissions, for example: sudo chown ${USER:-$(id -un)}:${USER:-$(id -un)} ${ENV_FILE} && chmod 600 ${ENV_FILE}"
+    return 1
+  fi
 }
 
 compose() {
   docker_cmd compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
+}
+
+compose_up() {
+  local rc=0
+  # Do not read $? after `if compose up`; a completed if statement resets $? to 0.
+  compose up "$@" || rc=$?
+  if [[ "$rc" -ne 0 ]]; then
+    err "docker compose up failed with exit code ${rc}."
+    dump_recent_logs
+    return "$rc"
+  fi
 }
 
 parse_args() {
@@ -165,32 +205,42 @@ release_lock() {
 
 pull_main() {
   log "Fast-forwarding ${REPO_ROOT} to origin/main..."
-  git -C "$REPO_ROOT" pull --ff-only origin main
+  if ! git -C "$REPO_ROOT" pull --ff-only origin main; then
+    err "git pull --ff-only origin main failed."
+    return 1
+  fi
+}
+
+build_service() {
+  if ! compose build "$@"; then
+    err "docker compose build failed: $*"
+    return 1
+  fi
 }
 
 update_web() {
   log "Rebuilding web image with --no-cache so Dockerfile.web clones the latest frontend main..."
-  compose build --no-cache web
+  build_service --no-cache web
   log "Restarting web without rebuilding..."
-  compose up -d --no-build web
+  compose_up -d --no-build web
 }
 
 update_backend() {
   pull_main
   log "Rebuilding backend image..."
-  compose build backend
+  build_service backend
   log "Restarting backend without rebuilding..."
-  compose up -d --no-build backend
+  compose_up -d --no-build backend
 }
 
 update_all() {
   pull_main
   log "Rebuilding backend image..."
-  compose build backend
+  build_service backend
   log "Rebuilding web image with --no-cache..."
-  compose build --no-cache web
+  build_service --no-cache web
   log "Starting production services without rebuilding..."
-  compose up -d --no-build
+  compose_up -d --no-build
 }
 
 health_base_url() {
@@ -246,19 +296,27 @@ verify_public_health() {
 main() {
   parse_args "$@" || exit 1
 
-  if [[ ! -f "$ENV_FILE" ]]; then
-    log "Environment file is missing: ${ENV_FILE}"
-    log "Run ./deploy.sh first to create .env.prod."
-    exit 1
-  fi
+  require_readable_env_file || exit 1
   if [[ ! -f "$COMPOSE_FILE" ]]; then
     log "Compose file is missing: ${COMPOSE_FILE}"
     exit 1
   fi
 
   acquire_lock
+
+  # Capture the update status without putting run_locked_update in a
+  # conditional/|| list. Those contexts disable set -e for the whole
+  # function body, which hid failures such as an unreadable .env.prod.
+  # A subshell that is not itself in a ||/if list keeps errexit enabled.
   local rc=0
-  run_locked_update || rc=$?
+  set +e
+  (
+    set -euo pipefail
+    run_locked_update
+  )
+  rc=$?
+  set -e
+
   release_lock
   if [[ "$rc" -ne 0 ]]; then
     return "$rc"
