@@ -1,0 +1,12 @@
+blog:
+  cookie-secure: ${BLOG_COOKIE_SECURE:true}
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: ${BLOG_COOKIE_SECURE:true}
+
+springdoc:
+  swagger-ui:
+    enabled: ${BLOG_SWAGGER_ENABLED:false}

@@ -1,0 +1,15 @@
+target/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.vscode/
+.env
+.env.local
+deploy/aws/.env.prod
+deploy/aws/.admin-initial-password
+uploads/
+data/
+*.log
+.DS_Store
