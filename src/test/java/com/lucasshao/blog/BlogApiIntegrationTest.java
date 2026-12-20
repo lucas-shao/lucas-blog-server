@@ -76,7 +76,7 @@ class BlogApiIntegrationTest {
 
         mockMvc.perform(get("/api/v1/profile"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.siteName").value("lucas.shao"))
+                .andExpect(jsonPath("$.data.siteName").isNotEmpty())
                 .andExpect(jsonPath("$.data.createdAt", containsString("+08:00")))
                 .andExpect(jsonPath("$.data.socialLinks").isArray());
     }

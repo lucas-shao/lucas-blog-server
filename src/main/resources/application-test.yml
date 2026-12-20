@@ -31,6 +31,7 @@ blog:
   cors-allowed-origins: http://localhost:5173,http://127.0.0.1:5173
   upload-dir: ${java.io.tmpdir}/lucas-blog-test-uploads
   public-upload-base-url: /uploads
+  site-origin: https://lucasshao.com/
   admin:
     username: test-admin
     password: TestAdminPass123!

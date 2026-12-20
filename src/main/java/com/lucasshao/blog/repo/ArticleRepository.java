@@ -69,6 +69,8 @@ public interface ArticleRepository extends JpaRepository<Article, String> {
 
     Page<Article> findByStatus(ArticleStatus status, Pageable pageable);
 
+    List<Article> findByStatusAndSlugIsNotNullOrderByUpdatedAtDesc(ArticleStatus status);
+
     @Query("""
             select a from Article a
             where a.status = com.lucasshao.blog.domain.ArticleStatus.PUBLISHED

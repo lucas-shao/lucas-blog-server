@@ -8,7 +8,10 @@ RUN ./mvnw -B -DskipTests package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --system --create-home --uid 10001 blog \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --create-home --uid 10001 blog \
     && mkdir -p /data/uploads \
     && chown -R blog:blog /data
 COPY --from=build /app/target/lucas-blog-server-1.0.0.jar /app/app.jar

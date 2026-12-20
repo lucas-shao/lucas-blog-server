@@ -15,7 +15,7 @@ INSERT INTO site_profiles (
 )
 SELECT
     '01SITEPROFILEDEFAULT000001',
-    'lucas.shao',
+    '卢卡斯少',
     '卢卡斯少',
     '一人公司 × AI 产品实战，记录从想法到上线的全过程。',
     '独立开发者，持续用 AI 打造真实产品，并公开记录实践过程。',

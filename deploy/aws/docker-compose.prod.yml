@@ -1,0 +1,102 @@
+name: lucas-blog
+
+networks:
+  lucas_internal:
+    driver: bridge
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      PGTZ: Asia/Shanghai
+      POSTGRES_DB: ${BLOG_DB_NAME:-lucas_blog}
+      POSTGRES_USER: ${BLOG_DB_USERNAME:-lucas_blog}
+      POSTGRES_PASSWORD: ${BLOG_DB_PASSWORD:?BLOG_DB_PASSWORD is required}
+    command: ["postgres", "-c", "timezone=Asia/Shanghai"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - lucas_internal
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: prod
+      BLOG_COOKIE_SECURE: "true"
+      BLOG_CORS_ALLOWED_ORIGINS: https://${BLOG_DOMAIN:-lucasshao.com}
+      BLOG_SITE_ORIGIN: https://${BLOG_DOMAIN:-lucasshao.com}
+      BLOG_UPLOAD_DIR: /data/uploads
+      BLOG_PUBLIC_UPLOAD_BASE_URL: /uploads
+      BLOG_DB_URL: jdbc:postgresql://postgres:5432/${BLOG_DB_NAME:-lucas_blog}
+      BLOG_DB_USERNAME: ${BLOG_DB_USERNAME:-lucas_blog}
+      BLOG_DB_PASSWORD: ${BLOG_DB_PASSWORD:?BLOG_DB_PASSWORD is required}
+      BLOG_ADMIN_USERNAME: ${BLOG_ADMIN_USERNAME:-lucas}
+      BLOG_ADMIN_PASSWORD_HASH: ${BLOG_ADMIN_PASSWORD_HASH:-}
+      BLOG_ADMIN_PASSWORD: ${BLOG_ADMIN_PASSWORD:-}
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 40s
+    networks:
+      - lucas_internal
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      additional_contexts:
+        websrc: ${WEB_CONTEXT:-.}
+      args:
+        WEB_REPO_URL: ${WEB_REPO_URL:-https://github.com/lucas-shao/lucas-blog-web.git}
+        WEB_REPO_REF: ${WEB_REPO_REF:-main}
+        USE_LOCAL_CONTEXT: ${USE_LOCAL_CONTEXT:-false}
+    restart: unless-stopped
+    expose:
+      - "80"
+    networks:
+      - lucas_internal
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      BLOG_DOMAIN: ${BLOG_DOMAIN:-lucasshao.com}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      web:
+        condition: service_started
+    networks:
+      - lucas_internal

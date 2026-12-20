@@ -97,7 +97,7 @@ Site profile plus **visible** social links ordered by `sortOrder`.
 ```json
 {
   "id": "01SITEPROFILEDEFAULT000001",
-  "siteName": "lucas.shao",
+  "siteName": "卢卡斯少",
   "displayName": "卢卡斯少",
   "tagline": "...",
   "bio": "...",
@@ -187,6 +187,20 @@ Visible projects only (`isVisible=true`), ordered by `sortOrder ASC`, then `crea
 | `limit` | optional 1–100, used by the homepage |
 
 `articleCount` counts published articles only. Hidden projects never appear, even if featured.
+
+### `GET /sitemap.xml`
+
+Public, no authentication. Returns `application/xml; charset=UTF-8` (not the JSON envelope).
+
+Valid sitemap `urlset` with namespace `http://www.sitemaps.org/schemas/sitemap/0.9`. Includes:
+
+- `/`
+- `/articles`
+- `/projects`
+- `/about`
+- every `PUBLISHED` article at `/articles/{slug}` with `<lastmod>` in Asia/Shanghai ISO-8601 `+08:00` (`updatedAt`, otherwise `publishedAt`)
+
+Drafts, offline articles, hidden items, and admin routes are excluded. Absolute URLs use `BLOG_SITE_ORIGIN` (default `https://lucasshao.com`, trailing slash stripped).
 
 ## Admin endpoints
 

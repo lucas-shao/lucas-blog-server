@@ -13,6 +13,6 @@ public class OpenApiConfig {
         return new OpenAPI().info(new Info()
                 .title("lucas.shao Blog API")
                 .version("1.0.0")
-                .description("Public and admin APIs for the lucas.shao personal blog. All timestamps use Asia/Shanghai (+08:00)."));
+                .description("Public and admin APIs for the 卢卡斯少 personal blog. All timestamps use Asia/Shanghai (+08:00). Public sitemap: GET /sitemap.xml."));
     }
 }

@@ -7,6 +7,8 @@ target/
 .vscode/
 .env
 .env.local
+deploy/aws/.env.prod
+deploy/aws/.admin-initial-password
 uploads/
 data/
 *.log

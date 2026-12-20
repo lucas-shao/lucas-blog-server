@@ -12,6 +12,7 @@ public class BlogProperties {
     private String corsAllowedOrigins = "http://localhost:5173";
     private String uploadDir = "./uploads";
     private String publicUploadBaseUrl = "/uploads";
+    private String siteOrigin = "https://lucasshao.com";
     private final Admin admin = new Admin();
     private final Login login = new Login();
 
@@ -60,6 +61,22 @@ public class BlogProperties {
 
     public void setPublicUploadBaseUrl(String publicUploadBaseUrl) {
         this.publicUploadBaseUrl = publicUploadBaseUrl;
+    }
+
+    public String getSiteOrigin() {
+        return siteOrigin;
+    }
+
+    public void setSiteOrigin(String siteOrigin) {
+        this.siteOrigin = siteOrigin;
+    }
+
+    public String normalizedSiteOrigin() {
+        String origin = siteOrigin == null || siteOrigin.isBlank() ? "https://lucasshao.com" : siteOrigin.trim();
+        while (origin.endsWith("/")) {
+            origin = origin.substring(0, origin.length() - 1);
+        }
+        return origin;
     }
 
     public Admin getAdmin() {
