@@ -8,6 +8,8 @@ ENV_FILE="$SCRIPT_DIR/.env.prod"
 EXAMPLE_FILE="$SCRIPT_DIR/.env.prod.example"
 COMPOSE_FILE="$SCRIPT_DIR/docker-compose.prod.yml"
 PASSWORD_FILE="$SCRIPT_DIR/.admin-initial-password"
+DOCKER_BIN="docker"
+USE_SUDO_DOCKER=""
 
 log() {
   printf '%s\n' "$*"
@@ -22,6 +24,37 @@ as_root() {
     "$@"
   else
     sudo "$@"
+  fi
+}
+
+detect_docker_access() {
+  if [[ -n "${USE_SUDO_DOCKER}" ]]; then
+    return 0
+  fi
+
+  if docker info >/dev/null 2>&1; then
+    DOCKER_BIN="docker"
+    USE_SUDO_DOCKER=0
+    return 0
+  fi
+
+  if sudo docker info >/dev/null 2>&1; then
+    DOCKER_BIN="docker"
+    USE_SUDO_DOCKER=1
+    return 0
+  fi
+
+  log "Cannot reach the Docker daemon with 'docker' or 'sudo docker'."
+  log "Install Docker Engine, start the daemon, and ensure this user can access /var/run/docker.sock or use sudo."
+  return 1
+}
+
+docker_cmd() {
+  detect_docker_access || return 1
+  if [[ "${USE_SUDO_DOCKER}" -eq 1 ]]; then
+    sudo "$DOCKER_BIN" "$@"
+  else
+    "$DOCKER_BIN" "$@"
   fi
 }
 
@@ -117,38 +150,87 @@ PY
 
 bcrypt_hash() {
   local password="$1"
-  docker run --rm -e "BCRYPT_PASSWORD=${password}" python:3.12-alpine \
+  docker_cmd run --rm -e "BCRYPT_PASSWORD=${password}" python:3.12-alpine \
     sh -c 'pip install -q bcrypt >/dev/null && python -c "import bcrypt,os; print(bcrypt.hashpw(os.environ[\"BCRYPT_PASSWORD\"].encode(), bcrypt.gensalt(rounds=10)).decode())"'
+}
+
+format_env_assignment() {
+  local key="$1"
+  local value="$2"
+  python3 - "$key" "$value" <<'PY'
+import sys
+
+key = sys.argv[1]
+value = sys.argv[2]
+# Single quotes keep $ literal for Docker Compose --env-file interpolation.
+# Embedded single quotes use Compose's documented \' escape.
+if "$" in value or "'" in value:
+    escaped = value.replace("'", "\\'")
+    print(f"{key}='{escaped}'")
+else:
+    print(f"{key}={value}")
+PY
 }
 
 set_env_value() {
   local key="$1"
   local value="$2"
-  python3 - "$ENV_FILE" "$key" "$value" <<'PY'
+  local assignment
+  assignment="$(format_env_assignment "$key" "$value")"
+  python3 - "$ENV_FILE" "$key" "$assignment" <<'PY'
 import pathlib, sys
 path = pathlib.Path(sys.argv[1])
 key = sys.argv[2]
-value = sys.argv[3]
+assignment = sys.argv[3]
 lines = path.read_text().splitlines()
 found = False
 out = []
 for line in lines:
-    if line.startswith(key + "="):
-        out.append(f"{key}={value}")
+    stripped = line.lstrip()
+    if stripped.startswith(key + "=") or stripped.startswith("export " + key + "="):
+        out.append(assignment)
         found = True
     else:
         out.append(line)
 if not found:
-    out.append(f"{key}={value}")
+    out.append(assignment)
 path.write_text("\n".join(out) + "\n")
 PY
 }
 
+strip_env_value() {
+  local value="$1"
+  if [[ ${#value} -ge 2 && "${value:0:1}" == "'" && "${value: -1}" == "'" ]]; then
+    value="${value:1:${#value}-2}"
+    value="${value//\\'/\'}"
+  elif [[ ${#value} -ge 2 && "${value:0:1}" == '"' && "${value: -1}" == '"' ]]; then
+    value="${value:1:${#value}-2}"
+  fi
+  printf '%s' "$value"
+}
+
 load_env() {
-  set -a
-  # shellcheck disable=SC1090
-  . "$ENV_FILE"
-  set +a
+  local line key value
+  if [[ ! -f "$ENV_FILE" ]]; then
+    log "Environment file is missing: ${ENV_FILE}"
+    return 1
+  fi
+
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    if [[ "$line" =~ ^[[:space:]]*$ ]]; then
+      continue
+    fi
+    if [[ "$line" =~ ^[[:space:]]*# ]]; then
+      continue
+    fi
+    if [[ "$line" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+      key="${BASH_REMATCH[2]}"
+      value="$(strip_env_value "${BASH_REMATCH[3]}")"
+      printf -v "$key" '%s' "$value"
+      export "$key"
+    fi
+  done < "$ENV_FILE"
 }
 
 ensure_env_file() {
@@ -204,11 +286,7 @@ ensure_env_file() {
 }
 
 compose() {
-  if docker compose version >/dev/null 2>&1; then
-    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
-  else
-    sudo docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
-  fi
+  docker_cmd compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
 }
 
 wait_for_backend() {
@@ -239,13 +317,10 @@ verify_public_health() {
 main() {
   ensure_swap
   install_docker_if_missing
-  if ! docker info >/dev/null 2>&1; then
-    if sudo docker info >/dev/null 2>&1; then
-      log "Docker is installed. If this is the first install, you may need to log out and back in for group membership."
-    else
-      log "Docker is installed but the daemon is not reachable."
-      exit 1
-    fi
+  docker_cmd info >/dev/null
+  if [[ "${USE_SUDO_DOCKER}" -eq 1 ]]; then
+    log "Docker is installed. If this is the first install, you may need to log out and back in for group membership."
+    log "Continuing this session with sudo docker."
   fi
 
   ensure_env_file
@@ -262,4 +337,6 @@ main() {
   log "Deployment finished. Site: https://${BLOG_DOMAIN:-lucasshao.com}"
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi
