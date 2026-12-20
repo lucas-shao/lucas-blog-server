@@ -17,6 +17,57 @@ need_cmd() {
   command -v "$1" >/dev/null 2>&1
 }
 
+as_root() {
+  if [[ "${EUID}" -eq 0 ]]; then
+    "$@"
+  else
+    sudo "$@"
+  fi
+}
+
+meminfo_mb() {
+  local key="$1"
+  awk -v key="$key" '$1 == key { printf "%d", $2 / 1024 }' /proc/meminfo
+}
+
+swapfile_active() {
+  awk 'NR > 1 && $1 == "/swapfile" { found = 1 } END { exit found ? 0 : 1 }' /proc/swaps
+}
+
+ensure_swap() {
+  local ram_mb swap_mb
+  ram_mb="$(meminfo_mb "MemTotal:")"
+  swap_mb="$(meminfo_mb "SwapTotal:")"
+  log "Host memory: RAM ${ram_mb} MB, swap ${swap_mb} MB."
+
+  if [[ "${ram_mb}" -ge 2048 || "${swap_mb}" -ge 2048 ]]; then
+    log "Swap setup skipped: host already has at least 2 GB RAM or swap."
+    return
+  fi
+
+  log "Low-memory host detected. Ensuring a 2 GB /swapfile..."
+  if swapfile_active; then
+    log "/swapfile is already active."
+  else
+    if [[ ! -f /swapfile ]]; then
+      as_root fallocate -l 2G /swapfile || as_root dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+    fi
+    as_root chmod 600 /swapfile
+    as_root mkswap /swapfile >/dev/null
+    as_root swapon /swapfile
+    log "Enabled 2 GB /swapfile."
+  fi
+
+  if ! as_root grep -qE '^/swapfile[[:space:]]+none[[:space:]]+swap[[:space:]]' /etc/fstab; then
+    printf '%s\n' '/swapfile none swap sw 0 0' | as_root tee -a /etc/fstab >/dev/null
+    log "Persisted /swapfile in /etc/fstab."
+  fi
+
+  as_root sysctl -w vm.swappiness=10 >/dev/null
+  printf '%s\n' 'vm.swappiness=10' | as_root tee /etc/sysctl.d/99-lucas-blog-swap.conf >/dev/null
+  log "Set vm.swappiness=10."
+}
+
 install_docker_if_missing() {
   if need_cmd docker && docker compose version >/dev/null 2>&1; then
     return
@@ -186,6 +237,7 @@ verify_public_health() {
 }
 
 main() {
+  ensure_swap
   install_docker_if_missing
   if ! docker info >/dev/null 2>&1; then
     if sudo docker info >/dev/null 2>&1; then
@@ -199,8 +251,12 @@ main() {
   ensure_env_file
   load_env
 
-  log "Building and starting production services..."
-  compose up -d --build
+  log "Building backend image..."
+  compose build backend
+  log "Building web image..."
+  compose build web
+  log "Starting production services without rebuilding..."
+  compose up -d --no-build
   wait_for_backend
   verify_public_health
   log "Deployment finished. Site: https://${BLOG_DOMAIN:-lucasshao.com}"

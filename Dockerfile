@@ -1,4 +1,6 @@
 FROM eclipse-temurin:21-jdk AS build
+ARG MAVEN_OPTS="-Xmx512m"
+ENV MAVEN_OPTS="${MAVEN_OPTS}"
 WORKDIR /app
 COPY mvnw pom.xml ./
 COPY .mvn .mvn

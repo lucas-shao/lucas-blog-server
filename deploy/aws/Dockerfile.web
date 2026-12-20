@@ -2,6 +2,8 @@ FROM node:22-alpine AS build
 ARG WEB_REPO_URL=https://github.com/lucas-shao/lucas-blog-web.git
 ARG WEB_REPO_REF=main
 ARG USE_LOCAL_CONTEXT=false
+ARG NODE_OPTIONS="--max-old-space-size=768"
+ENV NODE_OPTIONS="${NODE_OPTIONS}"
 WORKDIR /src
 RUN apk add --no-cache git
 COPY --from=websrc . /local-src
