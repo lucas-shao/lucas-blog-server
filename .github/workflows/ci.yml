@@ -18,6 +18,8 @@ jobs:
       - name: Run tests
         run: ./mvnw -B clean test
       - name: Shell syntax check
-        run: bash -n deploy/aws/deploy.sh deploy/aws/backup-db.sh deploy/aws/test-deploy.sh
+        run: bash -n deploy/aws/deploy.sh deploy/aws/backup-db.sh deploy/aws/update.sh deploy/aws/test-deploy.sh deploy/aws/test-update.sh
       - name: Deploy script regression tests
         run: bash deploy/aws/test-deploy.sh
+      - name: Update script regression tests
+        run: bash deploy/aws/test-update.sh

@@ -90,11 +90,15 @@ sudo crontab -e
 更新：
 
 ```bash
-cd ~/lucas-blog-server
-git pull
-cd deploy/aws
-./deploy.sh
+cd ~/lucas-blog-server/deploy/aws
+./update.sh --target backend   # 拉取 origin/main 并重建 backend
+./update.sh --target web       # --no-cache 重建 web，拉取前端 main
+./update.sh --target all       # 拉取后端，串行重建 backend 与 web
 ```
+
+`update.sh` 使用 `flock` 串行化部署，避免 1 GB 机器上前后端同时构建。健康检查会轮询 `https://lucasshao.com/api/v1/health` 与 `https://lucasshao.com/`，失败时打印最近容器日志并返回非零状态。
+
+`main` 分支推送会触发 `.github/workflows/deploy.yml`：先跑测试，再 SSH 到 Lightsail 执行 `update.sh --target backend`。也可在 Actions 里手动选择 `backend` / `web` / `all`。需要配置仓库 Secrets：`LIGHTSAIL_HOST`、`LIGHTSAIL_USER`、`LIGHTSAIL_SSH_KEY`。首次启用前，先在服务器上 `git pull`，确保 `deploy/aws/update.sh` 已存在。
 
 回滚到上一版本：
 
