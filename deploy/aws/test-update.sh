@@ -293,7 +293,7 @@ if ! grep -Fq "build --no-cache web" "$MOCK_LOG"; then
 fi
 pass "--target=web rebuilds web with --no-cache"
 
-# 5. --target backend pulls main, rebuilds backend, and restarts backend.
+# 5. --target backend pulls main, rebuilds backend, restarts backend+caddy, recreates caddy.
 run_update --target backend >/dev/null
 if ! grep -Fq "git -C ${REPO_ROOT} pull --ff-only origin main" "$MOCK_LOG"; then
   fail "--target backend did not git pull --ff-only origin main. log: $(cat "$MOCK_LOG")"
@@ -301,13 +301,16 @@ fi
 if ! grep -Fq "compose -f ${COMPOSE_FILE} --env-file ${ENV_FILE} build backend" "$MOCK_LOG"; then
   fail "--target backend did not call compose build backend. log: $(cat "$MOCK_LOG")"
 fi
-if ! grep -Fq "compose -f ${COMPOSE_FILE} --env-file ${ENV_FILE} up -d --no-build backend" "$MOCK_LOG"; then
-  fail "--target backend did not call compose up -d --no-build backend. log: $(cat "$MOCK_LOG")"
+if ! grep -Fq "compose -f ${COMPOSE_FILE} --env-file ${ENV_FILE} up -d --no-build backend caddy" "$MOCK_LOG"; then
+  fail "--target backend did not call compose up -d --no-build backend caddy. log: $(cat "$MOCK_LOG")"
+fi
+if ! grep -Fq "compose -f ${COMPOSE_FILE} --env-file ${ENV_FILE} up -d --no-build --force-recreate caddy" "$MOCK_LOG"; then
+  fail "--target backend did not force-recreate caddy. log: $(cat "$MOCK_LOG")"
 fi
 if grep -Fq "build --no-cache web" "$MOCK_LOG"; then
   fail "--target backend rebuilt web"
 fi
-pass "--target backend pulls main, rebuilds backend, and restarts backend"
+pass "--target backend pulls main, rebuilds backend, restarts backend and caddy, and recreates caddy"
 
 # 6. --target all pulls, builds backend then web serially, then ups the stack.
 run_update --target all >/dev/null
@@ -316,14 +319,15 @@ if ! grep -Fq "git -C ${REPO_ROOT} pull --ff-only origin main" "$MOCK_LOG"; then
 fi
 backend_line="$(grep -n "build backend" "$MOCK_LOG" | head -n1 | cut -d: -f1)"
 web_line="$(grep -n "build --no-cache web" "$MOCK_LOG" | head -n1 | cut -d: -f1)"
-up_line="$(grep -n "up -d --no-build" "$MOCK_LOG" | head -n1 | cut -d: -f1)"
-if [[ -z "$backend_line" || -z "$web_line" || -z "$up_line" ]]; then
-  fail "--target all did not record serial backend/web builds and up. log: $(cat "$MOCK_LOG")"
+up_line="$(grep -n "up -d --no-build$" "$MOCK_LOG" | head -n1 | cut -d: -f1)"
+caddy_line="$(grep -n "up -d --no-build --force-recreate caddy" "$MOCK_LOG" | head -n1 | cut -d: -f1)"
+if [[ -z "$backend_line" || -z "$web_line" || -z "$up_line" || -z "$caddy_line" ]]; then
+  fail "--target all did not record serial backend/web builds, up, and caddy recreate. log: $(cat "$MOCK_LOG")"
 fi
-if (( backend_line >= web_line || web_line >= up_line )); then
-  fail "--target all did not build backend, then web, then up. log: $(cat "$MOCK_LOG")"
+if (( backend_line >= web_line || web_line >= up_line || up_line >= caddy_line )); then
+  fail "--target all did not build backend, then web, then up, then recreate caddy. log: $(cat "$MOCK_LOG")"
 fi
-pass "--target all pulls, builds backend then web serially, then restarts the stack"
+pass "--target all pulls, builds backend then web serially, restarts the stack, and recreates caddy"
 
 # 7. flock serialization: a second invocation waits for the first lock holder.
 HOLD_SECONDS=2
