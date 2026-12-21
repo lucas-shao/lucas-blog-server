@@ -47,13 +47,29 @@ public class ImageValidatorTest {
     }
 
     @Test
-    void rejectsSvgAndSpoofedContent() {
+    void rejectsSvgAndSpoofedContent() throws Exception {
         assertThatThrownBy(() -> validator.validate(file("icon.svg", "image/svg+xml", "<svg></svg>".getBytes())))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.UNSUPPORTED_FILE_TYPE);
 
         assertThatThrownBy(() -> validator.validate(file("fake.png", "image/png", "not-an-image".getBytes())))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.UNSUPPORTED_FILE_TYPE);
+
+        byte[] png = pngBytes();
+        assertThatThrownBy(() -> validator.validate(file("fake.webp", "image/webp", png)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.UNSUPPORTED_FILE_TYPE);
+
+        byte[] spoofedWebp = webpBytes();
+        spoofedWebp[8] = 'X';
+        spoofedWebp[9] = 'X';
+        spoofedWebp[10] = 'X';
+        spoofedWebp[11] = 'X';
+        assertThatThrownBy(() -> validator.validate(file("spoof.webp", "image/webp", spoofedWebp)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.UNSUPPORTED_FILE_TYPE);

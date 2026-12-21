@@ -81,7 +81,7 @@ jobs:
             -o ServerAliveInterval=30 \
             -o ServerAliveCountMax=40 \
             "${LIGHTSAIL_USER}@${LIGHTSAIL_HOST}" \
-            "bash /home/ubuntu/lucas-blog-server/deploy/aws/update.sh --target ${DEPLOY_TARGET}"
+            "set -euo pipefail; cd /home/ubuntu/lucas-blog-server; git pull --ff-only origin main; bash deploy/aws/update.sh --target ${DEPLOY_TARGET}"
 
       - name: Cleanup SSH key
         if: always()

@@ -213,4 +213,66 @@ if grep -Fq "sudo-docker " "$MOCK_LOG"; then
 fi
 pass "docker_cmd uses docker directly when docker info succeeds"
 
+# 4. Caddyfile serves uploads from disk, compresses with zstd+gzip, and sets cache headers.
+CADDYFILE="$SCRIPT_DIR/Caddyfile"
+COMPOSE_PROD="$SCRIPT_DIR/docker-compose.prod.yml"
+if [[ ! -f "$CADDYFILE" ]]; then
+  fail "Caddyfile is missing: ${CADDYFILE}"
+fi
+if ! grep -Fq "encode zstd gzip" "$CADDYFILE"; then
+  fail "Caddyfile does not enable encode zstd gzip"
+fi
+if grep -Eq '^[[:space:]]*encode gzip[[:space:]]*$' "$CADDYFILE"; then
+  fail "Caddyfile still uses gzip-only encode"
+fi
+if ! grep -Fq "handle_path /uploads/*" "$CADDYFILE"; then
+  fail "Caddyfile does not serve /uploads/* with handle_path"
+fi
+if grep -A6 "handle /uploads/" "$CADDYFILE" | grep -Fq "reverse_proxy backend:8080"; then
+  fail "Caddyfile still reverse-proxies /uploads to backend"
+fi
+if ! grep -Fq "root * /srv/uploads" "$CADDYFILE"; then
+  fail "Caddyfile uploads handler does not use root /srv/uploads"
+fi
+if ! grep -Fq 'Cache-Control "public, max-age=31536000, immutable"' "$CADDYFILE"; then
+  fail "Caddyfile does not set immutable long-term Cache-Control"
+fi
+if ! grep -Fq "file_server" "$CADDYFILE"; then
+  fail "Caddyfile does not enable file_server for uploads"
+fi
+if grep -Eq 'file_server[[:space:]]+browse|browse' "$CADDYFILE"; then
+  fail "Caddyfile must not enable directory browsing"
+fi
+if ! grep -Fq "handle /assets/*" "$CADDYFILE"; then
+  fail "Caddyfile does not handle /assets/*"
+fi
+if ! grep -Fq 'path /avatar.*' "$CADDYFILE"; then
+  fail "Caddyfile does not match /avatar.*"
+fi
+if ! grep -Fq 'Cache-Control "public, max-age=86400"' "$CADDYFILE"; then
+  fail "Caddyfile does not set 1-day Cache-Control for avatars"
+fi
+if ! grep -Fq "uploads:/srv/uploads:ro" "$COMPOSE_PROD"; then
+  fail "docker-compose.prod.yml does not mount the backend uploads volume into caddy as read-only"
+fi
+if ! grep -Fq -- "- uploads:/data/uploads" "$COMPOSE_PROD"; then
+  fail "backend uploads volume name changed unexpectedly"
+fi
+pass "Caddyfile and compose encode, cache, and serve /uploads from the shared volume"
+
+if command -v caddy >/dev/null 2>&1; then
+  if ! BLOG_DOMAIN=lucasshao.com caddy validate --config "$CADDYFILE" --adapter caddyfile >/dev/null; then
+    fail "caddy validate rejected ${CADDYFILE}"
+  fi
+  pass "caddy validate accepted Caddyfile"
+elif docker info >/dev/null 2>&1; then
+  if ! docker run --rm -e BLOG_DOMAIN=lucasshao.com -v "${CADDYFILE}:/etc/caddy/Caddyfile:ro" caddy:2-alpine \
+      caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null; then
+    fail "docker caddy validate rejected ${CADDYFILE}"
+  fi
+  pass "docker caddy validate accepted Caddyfile"
+else
+  pass "caddy binary and docker unavailable; skipped live Caddyfile validation"
+fi
+
 printf 'All deploy.sh regression tests passed.\n'

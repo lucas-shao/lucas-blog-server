@@ -9,6 +9,7 @@ target/
 .env.local
 deploy/aws/.env.prod
 deploy/aws/.admin-initial-password
+deploy/aws/migrate-uploads-webp-rollback-*.sql
 uploads/
 data/
 *.log

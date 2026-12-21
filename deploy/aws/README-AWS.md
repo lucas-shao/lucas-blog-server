@@ -91,14 +91,38 @@ sudo crontab -e
 
 ```bash
 cd ~/lucas-blog-server/deploy/aws
-./update.sh --target backend   # 拉取 origin/main 并重建 backend
+./update.sh --target backend   # 拉取 origin/main，重建 backend，并 recreate caddy
 ./update.sh --target web       # --no-cache 重建 web，拉取前端 main
-./update.sh --target all       # 拉取后端，串行重建 backend 与 web
+./update.sh --target all       # 拉取后端，串行重建 backend 与 web，并 recreate caddy
 ```
 
-`update.sh` 使用 `flock` 串行化部署，避免 1 GB 机器上前后端同时构建。健康检查会轮询 `https://lucasshao.com/api/v1/health` 与 `https://lucasshao.com/`，失败时打印最近容器日志并返回非零状态。
+`update.sh --target backend` 会执行 `up -d --no-build backend caddy`，再 `--force-recreate caddy`，这样 `Caddyfile` 变更和 `uploads:/srv/uploads:ro` 挂载会随 GitHub Actions 一起生效。`update.sh` 使用 `flock` 串行化部署，避免 1 GB 机器上前后端同时构建。健康检查会轮询 `https://lucasshao.com/api/v1/health` 与 `https://lucasshao.com/`，失败时打印最近容器日志并返回非零状态。
 
-`main` 分支推送会触发 `.github/workflows/deploy.yml`：先跑测试，再 SSH 到 Lightsail 执行 `update.sh --target backend`。也可在 Actions 里手动选择 `backend` / `web` / `all`。需要配置仓库 Secrets：`LIGHTSAIL_HOST`、`LIGHTSAIL_USER`、`LIGHTSAIL_SSH_KEY`。首次启用前，先在服务器上 `git pull`，确保 `deploy/aws/update.sh` 已存在。
+Caddy 直接从只读 uploads 卷提供 `/uploads/*`（`/uploads/2026/12/foo.png` → `/srv/uploads/2026/12/foo.png`），并设置 `Cache-Control: public, max-age=31536000, immutable`。`/assets/*` 使用同样的长期缓存；`/avatar.webp` 与 `/avatar.jpg` 缓存 1 天。站点启用 `encode zstd gzip`。
+
+`main` 分支推送会触发 `.github/workflows/deploy.yml`：先跑测试，再 SSH 到 Lightsail **先 `git pull --ff-only origin main`**，然后执行新的 `update.sh --target backend`。也可在 Actions 里手动选择 `backend` / `web` / `all`。需要配置仓库 Secrets：`LIGHTSAIL_HOST`、`LIGHTSAIL_USER`、`LIGHTSAIL_SSH_KEY`。首次启用前，先在服务器上 `git pull`，确保 `deploy/aws/update.sh` 已存在。
+
+## 5.1 将现有 PNG 转为 WebP（保留原 PNG）
+
+文章表实际字段是 `cover_url` 与 `content_markdown`，没有 `content_html`（HTML 在读取时由 Markdown 渲染）。`deploy/aws/migrate-uploads-webp.sh` 默认 `--dry-run`，只预览 `one-person-company-day-one` 引用的 `/uploads/2026/12/*.png`，不会改文件或数据库。
+
+合并本优化并确认 Caddy 已 recreate 之后，在 Lightsail 上：
+
+```bash
+cd ~/lucas-blog-server/deploy/aws
+./backup-db.sh
+./migrate-uploads-webp.sh --dry-run
+./migrate-uploads-webp.sh --apply
+```
+
+`--apply` 会：
+
+- 把文章引用的 PNG 转为 WebP（最长边宽度上限 1600px，quality 80）
+- **保留原始 PNG**，旧链接不会 404
+- 在单个事务中只替换这些 PNG URL 为对应 `.webp` URL
+- 写出 `migrate-uploads-webp-rollback-*.sql`
+
+回滚：用脚本生成的 rollback SQL 恢复 `cover_url` / `content_markdown`，或从 `backup-db.sh` 的 dump 恢复。PNG 仍在磁盘上，改回 URL 即可。
 
 回滚到上一版本：
 

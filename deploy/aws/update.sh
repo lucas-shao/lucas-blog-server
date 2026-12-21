@@ -30,8 +30,8 @@ Usage: update.sh --target web|backend|all
        update.sh --target=web|backend|all
 
   web      Rebuild the frontend image with --no-cache and restart web.
-  backend  Fast-forward pull origin/main, rebuild backend, and restart backend.
-  all      Fast-forward pull origin/main, rebuild backend then web serially, restart the stack.
+  backend  Fast-forward pull origin/main, rebuild backend, restart backend, and recreate caddy.
+  all      Fast-forward pull origin/main, rebuild backend then web serially, restart the stack, and recreate caddy.
 EOF
 }
 
@@ -225,12 +225,20 @@ update_web() {
   compose_up -d --no-build web
 }
 
+recreate_caddy() {
+  # Recreate so Compose picks up volume-mount changes and the bind-mounted
+  # Caddyfile is re-read even when git replaced the file inode.
+  log "Recreating caddy so Caddyfile, encode, cache headers, and uploads mount take effect..."
+  compose_up -d --no-build --force-recreate caddy
+}
+
 update_backend() {
   pull_main
   log "Rebuilding backend image..."
   build_service backend
-  log "Restarting backend without rebuilding..."
-  compose_up -d --no-build backend
+  log "Restarting backend and caddy without rebuilding..."
+  compose_up -d --no-build backend caddy
+  recreate_caddy
 }
 
 update_all() {
@@ -241,6 +249,7 @@ update_all() {
   build_service --no-cache web
   log "Starting production services without rebuilding..."
   compose_up -d --no-build
+  recreate_caddy
 }
 
 health_base_url() {

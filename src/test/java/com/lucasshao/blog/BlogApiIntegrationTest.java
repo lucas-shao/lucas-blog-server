@@ -20,6 +20,8 @@ import com.lucasshao.blog.security.LoginRateLimiter;
 import com.lucasshao.blog.upload.ImageValidatorTest;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -333,9 +335,20 @@ class BlogApiIntegrationTest {
                 .andExpect(jsonPath("$.data.mimeType").value("image/jpeg"));
 
         MockMultipartFile webp = new MockMultipartFile("file", "ok.webp", "image/webp", ImageValidatorTest.webpBytes());
-        mockMvc.perform(withCsrf(multipart("/api/v1/admin/uploads/images").file(webp)).session(session))
+        MvcResult webpUpload = mockMvc.perform(withCsrf(multipart("/api/v1/admin/uploads/images").file(webp)).session(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.mimeType").value("image/webp"));
+                .andExpect(jsonPath("$.data.mimeType").value("image/webp"))
+                .andExpect(jsonPath("$.data.url", containsString(".webp")))
+                .andReturn();
+        String webpUrl = read(webpUpload).path("data").path("url").asText();
+        assertThat(webpUrl).startsWith("/uploads/");
+        Path storedWebp = Path.of(System.getProperty("java.io.tmpdir"), "lucas-blog-test-uploads")
+                .resolve(webpUrl.substring("/uploads/".length()));
+        assertThat(storedWebp).exists();
+        assertThat(Files.size(storedWebp)).isEqualTo(ImageValidatorTest.webpBytes().length);
+
+        mockMvc.perform(get(webpUrl))
+                .andExpect(status().isOk());
 
         byte[] huge = new byte[5 * 1024 * 1024 + 10];
         MockMultipartFile tooLarge = new MockMultipartFile("file", "big.png", "image/png", huge);
@@ -350,6 +363,21 @@ class BlogApiIntegrationTest {
 
         MockMultipartFile spoofed = new MockMultipartFile("file", "x.png", "image/png", "nope".getBytes(StandardCharsets.UTF_8));
         mockMvc.perform(withCsrf(multipart("/api/v1/admin/uploads/images").file(spoofed)).session(session))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_FILE_TYPE"));
+
+        MockMultipartFile spoofedWebp = new MockMultipartFile("file", "x.webp", "image/webp", ImageValidatorTest.pngBytes());
+        mockMvc.perform(withCsrf(multipart("/api/v1/admin/uploads/images").file(spoofedWebp)).session(session))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_FILE_TYPE"));
+
+        byte[] wrongMagicWebp = ImageValidatorTest.webpBytes();
+        wrongMagicWebp[8] = 'N';
+        wrongMagicWebp[9] = 'O';
+        wrongMagicWebp[10] = 'P';
+        wrongMagicWebp[11] = 'E';
+        MockMultipartFile badMagicWebp = new MockMultipartFile("file", "bad.webp", "image/webp", wrongMagicWebp);
+        mockMvc.perform(withCsrf(multipart("/api/v1/admin/uploads/images").file(badMagicWebp)).session(session))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.code").value("UNSUPPORTED_FILE_TYPE"));
 
