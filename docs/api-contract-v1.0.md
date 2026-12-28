@@ -196,11 +196,15 @@ Valid sitemap `urlset` with namespace `http://www.sitemaps.org/schemas/sitemap/0
 
 - `/`
 - `/articles`
-- `/projects`
+- `/showcase`
 - `/about`
 - every `PUBLISHED` article at `/articles/{slug}` with `<lastmod>` in Asia/Shanghai ISO-8601 `+08:00` (`updatedAt`, otherwise `publishedAt`)
 
-Drafts, offline articles, hidden items, and admin routes are excluded. Absolute URLs use `BLOG_SITE_ORIGIN` (default `https://lucasshao.com`, trailing slash stripped).
+Drafts, offline articles, hidden items, and admin routes are excluded. Absolute URLs use `BLOG_SITE_ORIGIN` (default `https://lucasshao.com`, trailing slash stripped). Response `Cache-Control` is `public, max-age=300`.
+
+### `GET /rss.xml`
+
+Public RSS 2.0 feed (`application/rss+xml; charset=UTF-8`) of published articles, newest first. Includes channel metadata, `<language>zh-CN</language>`, and `<atom:link rel="self">`. Drafts and offline articles are excluded.
 
 ## Admin endpoints
 

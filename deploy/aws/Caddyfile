@@ -1,4 +1,10 @@
-www.{$BLOG_DOMAIN:lucasshao.com} {
+# HTTP www must 301 straight to the HTTPS apex. A generic www site would first
+# emit Caddy's automatic HTTP→HTTPS 308, then a second hop to the apex.
+http://www.{$BLOG_DOMAIN:lucasshao.com} {
+	redir https://{$BLOG_DOMAIN:lucasshao.com}{uri} 301
+}
+
+https://www.{$BLOG_DOMAIN:lucasshao.com} {
 	redir https://{$BLOG_DOMAIN:lucasshao.com}{uri} 301
 }
 
@@ -15,6 +21,14 @@ www.{$BLOG_DOMAIN:lucasshao.com} {
 
 	@admin path /admin*
 	header @admin X-Robots-Tag "noindex, nofollow"
+
+	# Canonicalize trailing slashes except the site root, API, and admin SPA.
+	@trailingSlash {
+		path_regexp trailing ^(.+)/$
+		not path /api /api/*
+		not path /admin /admin/*
+	}
+	redir @trailingSlash {re.trailing.1} 301
 
 	handle /api/* {
 		reverse_proxy backend:8080
@@ -33,6 +47,28 @@ www.{$BLOG_DOMAIN:lucasshao.com} {
 		reverse_proxy backend:8080
 	}
 
+	handle /rss.xml {
+		reverse_proxy backend:8080
+	}
+
+	handle /robots.txt {
+		reverse_proxy web:80
+	}
+
+	handle /favicon.svg {
+		header Cache-Control "public, max-age=86400"
+		reverse_proxy web:80 {
+			header_down Cache-Control "public, max-age=86400"
+		}
+	}
+
+	handle /og-default.png {
+		header Cache-Control "public, max-age=86400"
+		reverse_proxy web:80 {
+			header_down Cache-Control "public, max-age=86400"
+		}
+	}
+
 	handle /assets/* {
 		header Cache-Control "public, max-age=31536000, immutable"
 		reverse_proxy web:80 {
@@ -48,7 +84,24 @@ www.{$BLOG_DOMAIN:lucasshao.com} {
 		}
 	}
 
-	handle {
+	# IndexNow key files and other .txt probes go to the backend. robots.txt is
+	# already handled above and stays on the frontend container.
+	@txt path *.txt
+	handle @txt {
+		reverse_proxy backend:8080
+	}
+
+	@frontendStatic path *.js *.css *.map *.png *.jpg *.jpeg *.gif *.webp *.svg *.ico *.woff *.woff2 *.ttf *.eot *.json *.webmanifest *.html
+	handle @frontendStatic {
 		reverse_proxy web:80
+	}
+
+	# Public HTML, admin SPA shell, and unknown routes are rendered by the backend
+	# so crawlers receive injected metadata and real HTTP 404 status codes.
+	handle {
+		header Cache-Control "no-cache"
+		reverse_proxy backend:8080 {
+			header_down Cache-Control "no-cache"
+		}
 	}
 }

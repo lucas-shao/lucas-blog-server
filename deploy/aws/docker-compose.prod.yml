@@ -57,6 +57,10 @@ services:
       BLOG_SITE_ORIGIN: https://${BLOG_DOMAIN:-lucasshao.com}
       BLOG_UPLOAD_DIR: /data/uploads
       BLOG_PUBLIC_UPLOAD_BASE_URL: /uploads
+      BLOG_SPA_INDEX_URL: ${BLOG_SPA_INDEX_URL:-http://web/index.html}
+      BLOG_SPA_INDEX_CACHE_TTL_SECONDS: ${BLOG_SPA_INDEX_CACHE_TTL_SECONDS:-30}
+      BLOG_INDEXNOW_KEY: ${BLOG_INDEXNOW_KEY:-}
+      BLOG_INDEXNOW_ENDPOINT: ${BLOG_INDEXNOW_ENDPOINT:-https://api.indexnow.org/indexnow}
       BLOG_DB_URL: jdbc:postgresql://postgres:5432/${BLOG_DB_NAME:-lucas_blog}
       BLOG_DB_USERNAME: ${BLOG_DB_USERNAME:-lucas_blog}
       BLOG_DB_PASSWORD: ${BLOG_DB_PASSWORD:?BLOG_DB_PASSWORD is required}
@@ -68,6 +72,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      web:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/v1/health"]
       interval: 10s

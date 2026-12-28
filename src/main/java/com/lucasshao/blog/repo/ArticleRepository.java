@@ -71,6 +71,9 @@ public interface ArticleRepository extends JpaRepository<Article, String> {
 
     List<Article> findByStatusAndSlugIsNotNullOrderByUpdatedAtDesc(ArticleStatus status);
 
+    @EntityGraph(attributePaths = {"category", "tags"})
+    List<Article> findByStatusAndSlugIsNotNullOrderByPublishedAtDescIdDesc(ArticleStatus status);
+
     @Query("""
             select a from Article a
             where a.status = com.lucasshao.blog.domain.ArticleStatus.PUBLISHED

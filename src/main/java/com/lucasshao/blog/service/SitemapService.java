@@ -29,7 +29,7 @@ public class SitemapService {
         xml.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
         appendUrl(xml, origin + "/", null);
         appendUrl(xml, origin + "/articles", null);
-        appendUrl(xml, origin + "/projects", null);
+        appendUrl(xml, origin + "/showcase", null);
         appendUrl(xml, origin + "/about", null);
 
         List<Article> articles = articleRepository.findByStatusAndSlugIsNotNullOrderByUpdatedAtDesc(ArticleStatus.PUBLISHED);

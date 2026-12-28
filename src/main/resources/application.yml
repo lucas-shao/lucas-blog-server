@@ -74,6 +74,13 @@ blog:
   upload-dir: ${BLOG_UPLOAD_DIR:./uploads}
   public-upload-base-url: ${BLOG_PUBLIC_UPLOAD_BASE_URL:/uploads}
   site-origin: ${BLOG_SITE_ORIGIN:https://lucasshao.com}
+  spa:
+    index-url: ${BLOG_SPA_INDEX_URL:}
+    index-path: ${BLOG_SPA_INDEX_PATH:}
+    cache-ttl-seconds: ${BLOG_SPA_INDEX_CACHE_TTL_SECONDS:30}
+  indexnow:
+    key: ${BLOG_INDEXNOW_KEY:}
+    endpoint: ${BLOG_INDEXNOW_ENDPOINT:https://api.indexnow.org/indexnow}
   admin:
     username: ${BLOG_ADMIN_USERNAME:}
     password-hash: ${BLOG_ADMIN_PASSWORD_HASH:}

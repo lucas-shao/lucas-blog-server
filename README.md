@@ -38,6 +38,7 @@ export BLOG_UPLOAD_DIR=./uploads
 
 Health check: `GET http://localhost:8080/api/v1/health`  
 Sitemap: `GET http://localhost:8080/sitemap.xml`  
+RSS: `GET http://localhost:8080/rss.xml`  
 OpenAPI: `http://localhost:8080/v3/api-docs` and `http://localhost:8080/swagger-ui.html`
 
 AWS single-host production deploy: [`deploy/aws/README-AWS.md`](deploy/aws/README-AWS.md)
@@ -118,7 +119,12 @@ This starts PostgreSQL, the API, a persistent database volume, and a persistent 
 | `BLOG_CORS_ALLOWED_ORIGINS` | Comma-separated CORS allowlist |
 | `BLOG_UPLOAD_DIR` | Persistent image directory |
 | `BLOG_PUBLIC_UPLOAD_BASE_URL` | Public URL prefix, default `/uploads` |
-| `BLOG_SITE_ORIGIN` | Absolute origin for `/sitemap.xml`, default `https://lucasshao.com` |
+| `BLOG_SITE_ORIGIN` | Absolute origin for `/sitemap.xml`, `/rss.xml`, and SEO canonical URLs, default `https://lucasshao.com` |
+| `BLOG_SPA_INDEX_URL` | Optional URL of the frontend `index.html` used for SEO HTML, e.g. `http://web/index.html` |
+| `BLOG_SPA_INDEX_PATH` | Optional local filesystem path to `index.html`; used before the URL when set |
+| `BLOG_SPA_INDEX_CACHE_TTL_SECONDS` | SPA shell cache TTL, default `30` |
+| `BLOG_INDEXNOW_KEY` | Optional IndexNow key. Empty disables key-file serving side effects and all outbound IndexNow requests |
+| `BLOG_INDEXNOW_ENDPOINT` | Optional IndexNow endpoint, default `https://api.indexnow.org/indexnow` |
 | `SPRING_PROFILES_ACTIVE` | `dev`, `prod`, or `test` |
 
 Frontend repository: [lucas-shao/lucas-blog-web](https://github.com/lucas-shao/lucas-blog-web). Local Vite origins `http://localhost:5173` and `http://127.0.0.1:5173` are included in the example allowlist.

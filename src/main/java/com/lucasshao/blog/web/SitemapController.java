@@ -19,6 +19,7 @@ public class SitemapController {
     public ResponseEntity<String> sitemap() {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/xml;charset=UTF-8"))
+                .header("Cache-Control", "public, max-age=300")
                 .body(sitemapService.renderXml());
     }
 }
