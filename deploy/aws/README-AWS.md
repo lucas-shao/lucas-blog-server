@@ -98,7 +98,9 @@ cd ~/lucas-blog-server/deploy/aws
 
 `update.sh --target backend` 会执行 `up -d --no-build backend caddy`，再 `--force-recreate caddy`，这样 `Caddyfile` 变更和 `uploads:/srv/uploads:ro` 挂载会随 GitHub Actions 一起生效。`update.sh` 使用 `flock` 串行化部署，避免 1 GB 机器上前后端同时构建。健康检查会轮询 `https://lucasshao.com/api/v1/health` 与 `https://lucasshao.com/`，失败时打印最近容器日志并返回非零状态。
 
-Caddy 直接从只读 uploads 卷提供 `/uploads/*`（`/uploads/2026/12/foo.png` → `/srv/uploads/2026/12/foo.png`），并设置 `Cache-Control: public, max-age=31536000, immutable`。`/assets/*` 使用同样的长期缓存；`/avatar.webp` 与 `/avatar.jpg` 缓存 1 天。站点启用 `encode zstd gzip`。
+Caddy 直接从只读 uploads 卷提供 `/uploads/*`（`/uploads/2026/12/foo.png` → `/srv/uploads/2026/12/foo.png`），并设置 `Cache-Control: public, max-age=31536000, immutable`。`/assets/*` 使用同样的长期缓存；`/avatar.webp`、`/avatar.jpg`、`/favicon.svg` 与 `/og-default.png` 缓存 1 天。公开 HTML、未知路径和 `/admin*` 由 backend 直出 SEO HTML（`Cache-Control: no-cache`），backend 通过 `BLOG_SPA_INDEX_URL`（默认 `http://web/index.html`）读取前端壳并短缓存，前端独立发布后无需重启 backend。`http://www.lucasshao.com` 单跳 301 到 `https://lucasshao.com{uri}`。非根路径尾斜杠 301 去掉（`/api/*` 与 `/admin/*` 除外）。站点启用 `encode zstd gzip`。
+
+可选环境变量 `BLOG_INDEXNOW_KEY`：为空时完全不请求 IndexNow；配置后提供 `GET /{key}.txt`，并在文章发布或已发布文章更新后异步推送文章 URL。
 
 `main` 分支推送会触发 `.github/workflows/deploy.yml`：先跑测试，再 SSH 到 Lightsail **先 `git pull --ff-only origin main`**，然后执行新的 `update.sh --target backend`。也可在 Actions 里手动选择 `backend` / `web` / `all`。需要配置仓库 Secrets：`LIGHTSAIL_HOST`、`LIGHTSAIL_USER`、`LIGHTSAIL_SSH_KEY`。首次启用前，先在服务器上 `git pull`，确保 `deploy/aws/update.sh` 已存在。
 

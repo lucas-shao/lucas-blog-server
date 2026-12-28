@@ -101,7 +101,9 @@ class SitemapAndSeedIntegrationTest {
         String xml = sitemap.getResponse().getContentAsString();
         assertThat(xml).contains("<loc>https://lucasshao.com/</loc>");
         assertThat(xml).contains("<loc>https://lucasshao.com/articles</loc>");
-        assertThat(xml).contains("<loc>https://lucasshao.com/projects</loc>");
+        assertThat(xml).contains("<loc>https://lucasshao.com/showcase</loc>");
+        assertThat(xml).doesNotContain("/projects");
+        assertThat(sitemap.getResponse().getHeader("Cache-Control")).contains("max-age=300");
         assertThat(xml).contains("<loc>https://lucasshao.com/about</loc>");
         assertThat(xml).contains("<loc>https://lucasshao.com/articles/" + publishedSlug + "</loc>");
         assertThat(xml).contains("+08:00");

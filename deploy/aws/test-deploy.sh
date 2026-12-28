@@ -213,6 +213,10 @@ if grep -Fq "sudo-docker " "$MOCK_LOG"; then
 fi
 pass "docker_cmd uses docker directly when docker info succeeds"
 
+# Restore PATH so the mock docker binary cannot fake a successful Caddy validation.
+PATH="${PATH#"$MOCK_BIN:"}"
+hash -r
+
 # 4. Caddyfile serves uploads from disk, compresses with zstd+gzip, and sets cache headers.
 CADDYFILE="$SCRIPT_DIR/Caddyfile"
 COMPOSE_PROD="$SCRIPT_DIR/docker-compose.prod.yml"
@@ -251,6 +255,36 @@ if ! grep -Fq 'path /avatar.*' "$CADDYFILE"; then
 fi
 if ! grep -Fq 'Cache-Control "public, max-age=86400"' "$CADDYFILE"; then
   fail "Caddyfile does not set 1-day Cache-Control for avatars"
+fi
+if ! grep -Fq "handle /rss.xml" "$CADDYFILE"; then
+  fail "Caddyfile does not reverse-proxy /rss.xml"
+fi
+if ! grep -Fq "handle /sitemap.xml" "$CADDYFILE"; then
+  fail "Caddyfile does not reverse-proxy /sitemap.xml"
+fi
+if ! grep -Fq "handle /favicon.svg" "$CADDYFILE"; then
+  fail "Caddyfile does not handle /favicon.svg"
+fi
+if ! grep -Fq "handle /og-default.png" "$CADDYFILE"; then
+  fail "Caddyfile does not handle /og-default.png"
+fi
+if ! grep -Fq 'Cache-Control "no-cache"' "$CADDYFILE"; then
+  fail "Caddyfile does not set HTML Cache-Control no-cache"
+fi
+if ! grep -Fq "http://www.{\$BLOG_DOMAIN:lucasshao.com}" "$CADDYFILE"; then
+  fail "Caddyfile does not single-hop redirect HTTP www to the HTTPS apex"
+fi
+if ! grep -Fq "path_regexp trailing" "$CADDYFILE"; then
+  fail "Caddyfile does not canonicalize trailing slashes"
+fi
+if ! grep -Fq "reverse_proxy backend:8080" "$CADDYFILE"; then
+  fail "Caddyfile does not reverse-proxy HTML/SEO routes to backend"
+fi
+if grep -A3 '^	handle {$' "$CADDYFILE" | grep -Fq "reverse_proxy web:80"; then
+  fail "Caddyfile still sends the HTML catch-all to the web container"
+fi
+if ! grep -Fq "BLOG_SPA_INDEX_URL" "$COMPOSE_PROD"; then
+  fail "docker-compose.prod.yml does not pass BLOG_SPA_INDEX_URL to the backend"
 fi
 if ! grep -Fq "uploads:/srv/uploads:ro" "$COMPOSE_PROD"; then
   fail "docker-compose.prod.yml does not mount the backend uploads volume into caddy as read-only"

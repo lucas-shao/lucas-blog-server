@@ -1,5 +1,9 @@
 package com.lucasshao.blog.common;
 
+import com.lucasshao.blog.seo.SeoPage;
+import com.lucasshao.blog.service.SeoHtmlService;
+import com.lucasshao.blog.web.SeoHtmlController;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import org.slf4j.Logger;
@@ -26,6 +30,12 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private final SeoHtmlService seoHtmlService;
+
+    public GlobalExceptionHandler(SeoHtmlService seoHtmlService) {
+        this.seoHtmlService = seoHtmlService;
+    }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException ex) {
@@ -87,7 +97,11 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
-    public ResponseEntity<ApiResponse<Void>> handleNotFound(Exception ex) {
+    public ResponseEntity<?> handleNotFound(Exception ex, HttpServletRequest request) {
+        if (seoHtmlService.shouldRenderHtml(request)) {
+            SeoPage page = seoHtmlService.notFound();
+            return SeoHtmlController.html(page);
+        }
         return ResponseEntity.status(ErrorCode.NOT_FOUND.status())
                 .body(ApiResponse.error(ErrorCode.NOT_FOUND.code(), "资源不存在", null));
     }

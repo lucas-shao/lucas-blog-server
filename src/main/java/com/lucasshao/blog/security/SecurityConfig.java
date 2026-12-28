@@ -60,6 +60,7 @@ public class SecurityConfig {
                                 "/api/v1/tags",
                                 "/api/v1/projects",
                                 "/sitemap.xml",
+                                "/rss.xml",
                                 "/api/v1/admin/auth/csrf",
                                 "/api/v1/admin/auth/login",
                                 "/uploads/**",

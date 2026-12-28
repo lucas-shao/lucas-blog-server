@@ -28,6 +28,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class ArticleService {
@@ -38,6 +40,7 @@ public class ArticleService {
     private final ProjectRepository projectRepository;
     private final Mappers mappers;
     private final MarkdownSanitizer markdownSanitizer;
+    private final IndexNowService indexNowService;
 
     public ArticleService(
             ArticleRepository articleRepository,
@@ -45,7 +48,8 @@ public class ArticleService {
             TagRepository tagRepository,
             ProjectRepository projectRepository,
             Mappers mappers,
-            MarkdownSanitizer markdownSanitizer
+            MarkdownSanitizer markdownSanitizer,
+            IndexNowService indexNowService
     ) {
         this.articleRepository = articleRepository;
         this.categoryRepository = categoryRepository;
@@ -53,6 +57,7 @@ public class ArticleService {
         this.projectRepository = projectRepository;
         this.mappers = mappers;
         this.markdownSanitizer = markdownSanitizer;
+        this.indexNowService = indexNowService;
     }
 
     @Transactional(readOnly = true)
@@ -175,7 +180,9 @@ public class ArticleService {
             validatePersistedPublish(article);
         }
         article.setUpdatedAt(Times.nowLocal());
-        return mappers.adminDetail(articleRepository.save(article));
+        Dtos.ArticleAdminDetail saved = mappers.adminDetail(articleRepository.save(article));
+        notifyIfPublished(article);
+        return saved;
     }
 
     @Transactional
@@ -193,7 +200,9 @@ public class ArticleService {
             article.setPublishedAt(Times.nowLocal());
         }
         article.setUpdatedAt(Times.nowLocal());
-        return mappers.adminDetail(articleRepository.save(article));
+        Dtos.ArticleAdminDetail saved = mappers.adminDetail(articleRepository.save(article));
+        notifyIfPublished(article);
+        return saved;
     }
 
     @Transactional
@@ -374,5 +383,22 @@ public class ArticleService {
             return null;
         }
         return value.trim();
+    }
+
+    private void notifyIfPublished(Article article) {
+        if (article.getStatus() != ArticleStatus.PUBLISHED || article.getSlug() == null || article.getSlug().isBlank()) {
+            return;
+        }
+        String slug = article.getSlug();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    indexNowService.notifyArticlePublished(slug);
+                }
+            });
+            return;
+        }
+        indexNowService.notifyArticlePublished(slug);
     }
 }

@@ -15,6 +15,8 @@ public class BlogProperties {
     private String siteOrigin = "https://lucasshao.com";
     private final Admin admin = new Admin();
     private final Login login = new Login();
+    private final Spa spa = new Spa();
+    private final IndexNow indexNow = new IndexNow();
 
     public List<String> corsOriginList() {
         return Arrays.stream(corsAllowedOrigins.split(","))
@@ -87,6 +89,14 @@ public class BlogProperties {
         return login;
     }
 
+    public Spa getSpa() {
+        return spa;
+    }
+
+    public IndexNow getIndexNow() {
+        return indexNow;
+    }
+
     public static class Admin {
         private String username = "";
         private String passwordHash = "";
@@ -135,6 +145,65 @@ public class BlogProperties {
 
         public void setLockMinutes(int lockMinutes) {
             this.lockMinutes = lockMinutes;
+        }
+    }
+
+    public static class Spa {
+        private String indexUrl = "";
+        private String indexPath = "";
+        private int cacheTtlSeconds = 30;
+
+        public String getIndexUrl() {
+            return indexUrl;
+        }
+
+        public void setIndexUrl(String indexUrl) {
+            this.indexUrl = indexUrl;
+        }
+
+        public String getIndexPath() {
+            return indexPath;
+        }
+
+        public void setIndexPath(String indexPath) {
+            this.indexPath = indexPath;
+        }
+
+        public int getCacheTtlSeconds() {
+            return cacheTtlSeconds;
+        }
+
+        public void setCacheTtlSeconds(int cacheTtlSeconds) {
+            this.cacheTtlSeconds = cacheTtlSeconds;
+        }
+    }
+
+    public static class IndexNow {
+        private String key = "";
+        private String endpoint = "https://api.indexnow.org/indexnow";
+
+        public String getKey() {
+            return key;
+        }
+
+        public void setKey(String key) {
+            this.key = key;
+        }
+
+        public String getEndpoint() {
+            return endpoint;
+        }
+
+        public void setEndpoint(String endpoint) {
+            this.endpoint = endpoint;
+        }
+
+        public boolean enabled() {
+            return key != null && !key.isBlank();
+        }
+
+        public String normalizedKey() {
+            return key == null ? "" : key.trim();
         }
     }
 }
