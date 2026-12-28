@@ -23,3 +23,5 @@ jobs:
         run: bash deploy/aws/test-deploy.sh
       - name: Update script regression tests
         run: bash deploy/aws/test-update.sh
+      - name: Healthcheck script regression tests
+        run: bash deploy/aws/test-healthcheck.sh

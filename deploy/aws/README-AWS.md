@@ -149,3 +149,5 @@ curl -fsS https://lucasshao.com/api/v1/health
 curl -fsS https://lucasshao.com/sitemap.xml
 docker compose -f docker-compose.prod.yml --env-file .env.prod ps
 ```
+
+每日 09:00（UTC+8）由 `.github/workflows/daily-healthcheck.yml` 运行 `deploy/aws/healthcheck.sh`。全部正常时不请求 Webhook；发现异常才 POST 到 Grok Bot，并以非零状态结束工作流。需要在仓库配置 Secrets：`ALERT_WEBHOOK_URL`、`ALERT_WEBHOOK_SECRET`，以及可选的 `CROSS_REPO_GH_TOKEN`（用于读取 `lucas-blog-web` 的 Deploy 状态）。若无法读取 `lucas-blog-web`（HTTP 401/403/404），脚本会在日志中明确写出权限缺口，不会静默跳过。

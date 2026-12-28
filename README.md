@@ -77,7 +77,26 @@ Five consecutive login failures from the same client IP lock that IP for 15 minu
 
 ```bash
 ./mvnw clean test
+bash deploy/aws/test-deploy.sh
+bash deploy/aws/test-update.sh
+bash deploy/aws/test-healthcheck.sh
 ```
+
+## Daily production healthcheck
+
+`.github/workflows/daily-healthcheck.yml` runs every day at 09:00 UTC+8 (`cron: 0 1 * * *`) and can also be started with `workflow_dispatch`. It executes `deploy/aws/healthcheck.sh`.
+
+The script checks the homepage, `/api/v1/health`, the public article list at `/api/v1/articles`, a representative article page, the TLS certificate for `lucasshao.com`, and the latest completed `Deploy` workflow on `main` for this repository and `lucas-shao/lucas-blog-web`. Healthy days exit 0 and do **not** call the webhook. Any anomaly is posted once as JSON to the Grok Bot webhook, then the workflow exits non-zero.
+
+Configure these repository secrets before relying on alerts:
+
+| Secret | Required | Purpose |
+|---|---|---|
+| `ALERT_WEBHOOK_URL` | Yes, to deliver anomaly alerts | Grok Bot webhook URL |
+| `ALERT_WEBHOOK_SECRET` | Yes, to deliver anomaly alerts | Bearer token for the webhook |
+| `CROSS_REPO_GH_TOKEN` | Optional | Read `lucas-blog-web` Actions if the default token cannot |
+
+`GITHUB_TOKEN` is provided automatically. `lucas-blog-web` is currently public, so the workflow tries to read its Deploy runs with `GITHUB_TOKEN` and falls back to an unauthenticated GitHub API request. If GitHub returns 401/403/404 for `lucas-blog-web`, the script logs that permission gap instead of swallowing it. That log line is not treated as a site outage, so a healthy site still produces zero alerts.
 
 ## Docker
 
