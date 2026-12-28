@@ -84,9 +84,9 @@ bash deploy/aws/test-healthcheck.sh
 
 ## Daily production healthcheck
 
-`.github/workflows/daily-healthcheck.yml` runs every day at 09:00 UTC+8 (`cron: 0 1 * * *`) and can also be started with `workflow_dispatch`. It executes `deploy/aws/healthcheck.sh`.
+`.github/workflows/daily-healthcheck.yml` runs hourly from 08:17 through 23:17 UTC+8 (`cron: 17 0-15 * * *` UTC) and stays quiet from 00:00 through 07:59 UTC+8. It can also be started with `workflow_dispatch`. It executes `deploy/aws/healthcheck.sh`.
 
-The script checks the homepage, `/api/v1/health`, the public article list at `/api/v1/articles`, a representative article page, the TLS certificate for `lucasshao.com`, and the latest completed `Deploy` workflow on `main` for this repository and `lucas-shao/lucas-blog-web`. Healthy days exit 0 and do **not** call the webhook. Any anomaly is posted once as JSON to the Grok Bot webhook, then the workflow exits non-zero.
+The script checks the homepage, `/api/v1/health`, the public article list at `/api/v1/articles`, a representative article page, the TLS certificate for `lucasshao.com`, and the latest completed `Deploy` workflow on `main` for this repository and `lucas-shao/lucas-blog-web`. Healthy runs exit 0 and do **not** call the webhook. Any anomaly is posted once as JSON to the Grok Bot webhook, then the workflow exits non-zero.
 
 Configure these repository secrets before relying on alerts:
 
