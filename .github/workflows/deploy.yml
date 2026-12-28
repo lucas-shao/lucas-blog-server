@@ -39,18 +39,39 @@ jobs:
         run: bash deploy/aws/test-update.sh
       - name: Healthcheck script regression tests
         run: bash deploy/aws/test-healthcheck.sh
+      - name: Resolve deploy target regression tests
+        run: bash deploy/aws/test-resolve-deploy-target.sh
 
   deploy:
     needs: verify
     timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve deploy target
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_TARGET: ${{ inputs.target }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          target="$(bash deploy/aws/resolve-deploy-target.sh)"
+          if [[ ! "${target}" =~ ^(web|backend|all)$ ]]; then
+            echo "Invalid resolved deploy target: ${target}" >&2
+            exit 1
+          fi
+          echo "Resolved deploy target: ${target}"
+          echo "target=${target}" >> "${GITHUB_OUTPUT}"
       - name: Deploy over SSH
         env:
           LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
           LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
           LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
-          DEPLOY_TARGET: ${{ inputs.target || 'backend' }}
+          DEPLOY_TARGET: ${{ steps.target.outputs.target }}
         run: |
           set -euo pipefail
 
