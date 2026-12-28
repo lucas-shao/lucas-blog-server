@@ -81,6 +81,7 @@ Five consecutive login failures from the same client IP lock that IP for 15 minu
 bash deploy/aws/test-deploy.sh
 bash deploy/aws/test-update.sh
 bash deploy/aws/test-healthcheck.sh
+bash deploy/aws/test-resolve-deploy-target.sh
 ```
 
 ## Daily production healthcheck

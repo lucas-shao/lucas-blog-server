@@ -102,7 +102,7 @@ Caddy 直接从只读 uploads 卷提供 `/uploads/*`（`/uploads/2026/12/foo.png
 
 可选环境变量 `BLOG_INDEXNOW_KEY`：为空时完全不请求 IndexNow；配置后提供 `GET /{key}.txt`，并在文章发布或已发布文章更新后异步推送文章 URL。
 
-`main` 分支推送会触发 `.github/workflows/deploy.yml`：先跑测试，再 SSH 到 Lightsail **先 `git pull --ff-only origin main`**，然后执行新的 `update.sh --target backend`。也可在 Actions 里手动选择 `backend` / `web` / `all`。需要配置仓库 Secrets：`LIGHTSAIL_HOST`、`LIGHTSAIL_USER`、`LIGHTSAIL_SSH_KEY`。首次启用前，先在服务器上 `git pull`，确保 `deploy/aws/update.sh` 已存在。
+`main` 分支推送会触发 `.github/workflows/deploy.yml`：先跑测试，再根据本次 push 的变更文件解析部署目标。若变更包含 `deploy/aws/nginx.web.conf`、`deploy/aws/Dockerfile.web`、`deploy/aws/docker-compose.prod.yml`、`deploy/aws/update.sh`、`deploy/aws/resolve-deploy-target.sh` 或 `.github/workflows/deploy.yml`，则使用 `update.sh --target all`（重建 `web` + `backend` + `caddy`）；否则默认 `update.sh --target backend`。`github.event.before` 为全 0 或不可达时安全回退到 `all`。也可在 Actions 里手动选择 `backend` / `web` / `all`。SSH 到 Lightsail 后会 **先 `git pull --ff-only origin main`**，再执行解析出的 `update.sh --target`。需要配置仓库 Secrets：`LIGHTSAIL_HOST`、`LIGHTSAIL_USER`、`LIGHTSAIL_SSH_KEY`。首次启用前，先在服务器上 `git pull`，确保 `deploy/aws/update.sh` 已存在。
 
 ## 5.1 将现有 PNG 转为 WebP（保留原 PNG）
 
